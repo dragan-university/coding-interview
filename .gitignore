@@ -14,3 +14,4 @@ Debug*
 ctci/ctci-book/*.pdf
 __pycache__
 .DS_Store
+.metals
