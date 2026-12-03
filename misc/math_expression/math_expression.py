@@ -1,55 +1,78 @@
-# Implement method with calculates result of math operations accepting strings like "4+5-1*2+5/2", "10-3.5*2", "(10-3.5)*2" and returns the result as a float.
-
+# Implement method with calculates result of math operations accepting strings like "4+5-1*2+5/2" and returns the result as a float.
 
 def calculate_math_expression(expression):
-    rpn = to_rpn(expression)
-    return evaluate_rpn(rpn)
+    # Remove whitespace from the expression
+    expression = expression.replace(" ", "")
 
-def to_rpn(expression):
-    precedence = {'+': 1, '-': 1, '*': 2, '/': 2}
-    output = []
-    operators = []
+    lvalue = None
+    rvalue = None
+    operator = None 
+    md_operator = None
 
-    i = 0
-    while i < len(expression):
-        char = expression[i]
+    state = "start"
+    pos = 0
+    while pos < len(expression):
+        char = expression[pos]
 
-        if char.isdigit():
-            num = char
-            while i + 1 < len(expression) and expression[i + 1].isdigit():
-                i += 1
-                num += expression[i]
-            output.append(num)
-        elif char in precedence:
-            while (operators and operators[-1] in precedence and
-                   precedence[operators[-1]] >= precedence[char]):
-                output.append(operators.pop())
-            operators.append(char)
-        i += 1
+        if state == "start":
+            lvalue, pos = extract_number(expression, pos)
+            state = "lvalue"
 
-    while operators:
-        output.append(operators.pop())
+        elif state == "lvalue": # 2
+            if char in "+-":
+                operator = char
+                pos += 1
+                state = "as_operator"
+            elif char in "*/":
+                operator = char
+                pos += 1
+                state = "md_operator"
+            else:
+                raise ValueError(f"Expected an operator at position {pos} in expression: {expression}")
 
-    print(f"RPN of '{expression}' is: {output}")
-    return output
+        elif state == "as_operator": # 2+
+            rvalue, pos = extract_number(expression, pos)
+            state = "as_rvalue"
 
-def evaluate_rpn(rpn):
-    stack = []
-    for token in rpn:
-        if token.isdigit():
-            stack.append(int(token))
-        else:
-            b = stack.pop()
-            a = stack.pop()
-            if token == '+':
-                stack.append(a + b)
-            elif token == '-':
-                stack.append(a - b)
-            elif token == '*':
-                stack.append(a * b)
-            elif token == '/':
-                stack.append(a / b)
-    return stack[0]
+        elif state == "md_operator": # 2*
+            rvalue, pos = extract_number(expression, pos)
+            lvalue = lvalue * rvalue if operator == "*" else lvalue / rvalue
+            state = "lvalue"
+
+        elif state == "as_rvalue": # 2+3
+            if char in "+-":
+                lvalue = lvalue + rvalue if operator == "+" else lvalue - rvalue
+                operator = char
+                pos += 1
+                state = "as_operator"
+            elif char in "*/":
+                md_operator = char
+                pos += 1
+                state = "as_rvalue_md_operator"
+            else:
+                raise ValueError(f"Expected an operator at position {pos} in expression: {expression}")
+
+        elif state == "as_rvalue_md_operator": # 2+3*
+            number, pos = extract_number(expression, pos)
+            rvalue = rvalue * number if md_operator == "*" else rvalue / number
+            lvalue = lvalue + rvalue if operator == "+" else lvalue - rvalue
+            state = "lvalue"
+
+    return lvalue
+
+def extract_number(expression, pos):
+    start = pos
+    while pos < len(expression) and (expression[pos].isdigit() or expression[pos] == "."):
+        pos += 1
+
+    if start == pos:
+        raise ValueError(f"Expected a number at position {pos} in expression: {expression}")
+
+    num_str = expression[start:pos]
+    try:
+        return float(num_str), pos
+    except ValueError as exc:
+        raise ValueError(f"Invalid number '{num_str}' in expression: {expression}") from exc
 
 def test_driver(expression, expected_result):
     result = calculate_math_expression(expression)
@@ -57,5 +80,5 @@ def test_driver(expression, expected_result):
     assert result == expected_result, f"Expected {expected_result}, but got {result}"
     print(f"Test passed for expression '{expression}' with expected result {expected_result}.")
 
-#test_driver("4+5-1*2+5/2", 9.5)
+test_driver("4+5-1*2+5/2", 9.5)
 test_driver("10-3.5*2", 3.0)
